@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cyber Chicken 3D: Evolution</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            margin: 0;
+            background-color: #020617;
+            color: #f8fafc;
+            font-family: 'Press+Start+2P', cursive;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: #000;
+        }
+
+        .ui-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        .stat-box {
+            background: rgba(15, 23, 42, 0.8);
+            padding: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #3b82f6;
+            backdrop-filter: blur(4px);
+            pointer-events: auto;
+        }
+
+        .multiplier-text { font-size: 16px; color: #60a5fa; text-shadow: 0 0 10px #3b82f6; }
+        .wallet-text { font-size: 14px; color: #fbbf24; }
+
+        .controls-area { 
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex; 
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            z-index: 20; 
+            pointer-events: auto;
+        }
+
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+        }
+
+        .btn-game {
+            padding: 12px 15px;
+            border: none;
+            cursor: pointer;
+            font-family: 'Press+Start+2P', cursive;
+            font-size: 10px;
+            color: white;
+            text-transform: uppercase;
+            border-radius: 8px;
+            transition: all 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-dir { background: #334155; box-shadow: 0 4px 0 #1e293b; min-width: 60px; }
+        .btn-jump { background: #2563eb; box-shadow: 0 4px 0 #1e3a8a; grid-column: 2; }
+        .btn-cashout { background: #059669; box-shadow: 0 4px 0 #064e3b; }
+        .btn-shop { background: #7c3aed; box-shadow: 0 4px 0 #4c1d95; }
+
+        .btn-game:active { transform: translateY(2px); box-shadow: 0 2px 0 black; }
+
+        #screen-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            pointer-events: auto;
+        }
+
+        .shop-item {
+            background: #1e293b;
+            width: 90%;
+            max-width: 400px;
+            padding: 15px;
+            margin: 10px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 2px solid #334155;
+        }
+
+        #music-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 8px;
+            background: rgba(15, 23, 42, 0.8);
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            pointer-events: auto;
+            border: 1px solid #3b82f6;
+        }
+
+        #success-msg {
+            position: absolute;
+            top: 30%;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #22c55e;
+            font-size: 40px;
+            text-shadow: 0 0 20px #22c55e;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .animate-pop { animation: pop 0.8s ease-out forwards; }
+        @keyframes pop {
+            0% { transform: translate(-50%, 0) scale(0.5); opacity: 0; }
+            50% { transform: translate(-50%, -50px) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -100px) scale(1.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="ui-overlay">
+        <div class="flex justify-between w-full">
+            <div class="stat-box">
+                <div style="font-size: 8px; color: #94a3b8; margin-bottom: 5px;">MULTIPLIER</div>
+                <div id="multiplier-val" class="multiplier-text">1.00x</div>
+            </div>
+            <div id="lives-display" style="color: #ef4444; font-size: 20px;">❤️❤️❤️</div>
+            <div class="stat-box" style="border-left-color: #fbbf24;">
+                <div style="font-size: 8px; color: #94a3b8; margin-bottom: 5px;">WALLET</div>
+                <div id="wallet-val" class="wallet-text">0</div>
+            </div>
+        </div>
+        <div id="success-msg"></div>
+    </div>
+
+    <div class="controls-area">
+        <div class="dpad">
+            <button class="btn-game btn-dir" style="grid-column: 1; grid-row: 2" onclick="moveChicken('left')">◀</button>
+            <button class="btn-game btn-jump" style="grid-row: 1" onclick="moveChicken('forward')">▲</button>
+            <button class="btn-game btn-dir" style="grid-column: 3; grid-row: 2" onclick="moveChicken('right')">▶</button>
+        </div>
+        <div class="flex gap-2">
+            <button class="btn-game btn-cashout" onclick="cashOut()">CASH OUT</button>
+            <button class="btn-game btn-shop" onclick="toggleShop(true)">SHOP</button>
+        </div>
+    </div>
+
+    <div id="music-toggle" onclick="toggleMusic()">MUSIC: OFF</div>
+
+    <div id="screen-overlay">
+        <h1 id="overlay-title" class="text-2xl mb-6"></h1>
+        <div id="shop-content" class="w-full flex flex-col items-center"></div>
+        <p id="final-stats" class="text-xs text-slate-400 mb-6 text-center leading-relaxed"></p>
+        <button id="overlay-btn" class="btn-game btn-jump" onclick="closeOverlay()">ACTION</button>
+    </div>
+</div>
+
+<script>
+    // --- AUDIO SYSTEM (ENHANCED RETRO) ---
+    let audioCtx = null;
+    let musicStarted = false;
+    
+    function initAudio() { 
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); 
+    }
+
+    function playSfx(type) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        switch(type) {
+            case 'jump':
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(600, now + 0.1);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+                break;
+            case 'slide':
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.linearRampToValueAtTime(200, now + 0.05);
+                gain.gain.setValueAtTime(0.05, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+                osc.start(now);
+                osc.stop(now + 0.05);
+                break;
+            case 'powerup':
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.2);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now);
+                osc.stop(now + 0.2);
+                break;
+            case 'hit':
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.linearRampToValueAtTime(40, now + 0.3);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+                break;
+            case 'cashout':
+                const osc2 = audioCtx.createOscillator();
+                osc2.type = 'square';
+                osc.frequency.setValueAtTime(523, now); // C5
+                osc2.frequency.setValueAtTime(659, now + 0.1); // E5
+                osc.connect(gain);
+                osc2.connect(gain);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc2.start(now + 0.1);
+                osc.stop(now + 0.3);
+                osc2.stop(now + 0.3);
+                break;
+            case 'gameover':
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.linearRampToValueAtTime(50, now + 0.8);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.8);
+                osc.start(now);
+                osc.stop(now + 0.8);
+                break;
+        }
+    }
+
+    function toggleMusic() {
+        initAudio();
+        musicStarted = !musicStarted;
+        document.getElementById('music-toggle').innerText = musicStarted ? "MUSIC: ON" : "MUSIC: OFF";
+        if (musicStarted) loopMusic();
+    }
+
+    function loopMusic() {
+        if (!musicStarted) return;
+        // Simple retro bassline
+        const sequence = [130, 130, 164, 196, 130, 130, 164, 196];
+        let step = 0;
+        const tick = () => {
+            if (!musicStarted) return;
+            const now = audioCtx.currentTime;
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'square';
+            o.frequency.setValueAtTime(sequence[step % 8], now);
+            g.gain.setValueAtTime(0.03, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.start(now);
+            o.stop(now + 0.2);
+            step++;
+            setTimeout(tick, 250);
+        };
+        tick();
+    }
+
+    // --- THREE.JS ENGINE ---
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x020617, 0.04);
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x020617);
+    document.getElementById('game-container').appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+    scene.add(ambientLight);
+    const pointLight = new THREE.PointLight(0x3b82f6, 1.5, 100);
+    pointLight.position.set(0, 10, 0);
+    scene.add(pointLight);
+
+    // --- GAME CONSTANTS ---
+    const LANE_WIDTH = 4;
+    const TOTAL_LANES = 30;
+    const ROAD_BOUNDS = 15; 
+
+    // --- GAME STATE ---
+    let gameRunning = true; 
+    let chickenPos = { z: 0, x: 0 };
+    let score = 0;
+    let wallet = 0;
+    let multiplier = 1.0;
+    let level = 1;
+    let lives = 3;
+    let maxLives = 3;
+    let lanes = [];
+    let powerups = [];
+    let upgrades = {
+        shield: { name: "SHIELD", cost: 500, level: 0, desc: "START WITH PROTECTION" },
+        buffer: { name: "DATA BUFFER", cost: 1500, level: 0, desc: "+1 MAX LIFE" }
+    };
+    let hasShield = false;
+
+    // --- OBJECT BUILDERS ---
+    const chickenGeo = new THREE.IcosahedronGeometry(0.5, 0);
+    const chickenMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, flatShading: true });
+    const chickenMesh = new THREE.Mesh(chickenGeo, chickenMat);
+    chickenMesh.position.y = 0.5;
+    scene.add(chickenMesh);
+
+    class Lane {
+        constructor(z) {
+            this.z = z;
+            this.type = (z % 6 === 0) ? 'safe' : 'road';
+            this.cars = [];
+            
+            const planeGeo = new THREE.PlaneGeometry(60, LANE_WIDTH);
+            const planeMat = new THREE.MeshStandardMaterial({ 
+                color: this.type === 'safe' ? 0x1e1b4b : 0x0f172a 
+            });
+            this.mesh = new THREE.Mesh(planeGeo, planeMat);
+            this.mesh.rotation.x = -Math.PI / 2;
+            this.mesh.position.z = -z * LANE_WIDTH;
+            scene.add(this.mesh);
+
+            if (this.type === 'road') {
+                this.speed = (0.12 + Math.random() * 0.15 + (level * 0.03)) * (Math.random() > 0.5 ? 1 : -1);
+                this.spawnCars();
+            } else if (z !== 0) {
+                this.spawnPowerup();
+            }
+        }
+
+        spawnCars() {
+            const carGeo = new THREE.BoxGeometry(2.8, 1.2, 2);
+            const carCount = 3 + Math.floor(Math.random() * 2);
+            for(let i=0; i<carCount; i++) {
+                const carMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xf43f5e, emissiveIntensity: 0.6 });
+                const car = new THREE.Mesh(carGeo, carMat);
+                car.position.set((Math.random() - 0.5) * 50, 0.6, -this.z * LANE_WIDTH);
+                this.cars.push(car);
+                scene.add(car);
+            }
+        }
+
+        spawnPowerup() {
+            if (Math.random() > 0.6) {
+                const type = Math.random() > 0.5 ? 'TELEPORT' : 'SHIELD';
+                const geo = new THREE.OctahedronGeometry(0.4);
+                const mat = new THREE.MeshBasicMaterial({ color: type === 'SHIELD' ? 0x3b82f6 : 0xa855f7 });
+                const p = new THREE.Mesh(geo, mat);
+                p.position.set((Math.random() - 0.5) * 20, 0.6, -this.z * LANE_WIDTH);
+                p.userData = { type };
+                powerups.push(p);
+                scene.add(p);
+            }
+        }
+
+        update() {
+            this.cars.forEach(car => {
+                car.position.x += this.speed;
+                if (car.position.x > 30) car.position.x = -30;
+                if (car.position.x < -30) car.position.x = 30;
+            });
+        }
+
+        destroy() {
+            scene.remove(this.mesh);
+            this.cars.forEach(c => scene.remove(c));
+        }
+    }
+
+    function initLevel() {
+        lanes.forEach(l => l.destroy());
+        lanes = [];
+        powerups.forEach(p => scene.remove(p));
+        powerups = [];
+        for(let i=0; i<TOTAL_LANES; i++) lanes.push(new Lane(i));
+        
+        hasShield = upgrades.shield.level > 0;
+        chickenPos.z = 0;
+        chickenPos.x = 0;
+        chickenMesh.position.set(0, 0.5, 0);
+    }
+
+    function moveChicken(dir) {
+        if (!gameRunning) return;
+        
+        if (dir === 'forward') {
+            chickenPos.z++;
+            score++;
+            playSfx('jump');
+            if (chickenPos.z >= TOTAL_LANES) {
+                levelUp();
+                return;
+            }
+        } else if (dir === 'left') {
+            chickenPos.x = Math.max(-ROAD_BOUNDS, chickenPos.x - 2);
+            playSfx('slide');
+        } else if (dir === 'right') {
+            chickenPos.x = Math.min(ROAD_BOUNDS, chickenPos.x + 2);
+            playSfx('slide');
+        }
+        updateUI();
+    }
+
+    function levelUp() {
+        triggerSuccess(`${multiplier}x`);
+        level++;
+        playSfx('powerup');
+        initLevel();
+    }
+
+    function cashOut() {
+        if (!gameRunning || score === 0) return;
+        const gain = Math.floor(score * 100 * multiplier);
+        wallet += gain;
+        triggerSuccess(`+${gain}`);
+        score = 0;
+        playSfx('cashout');
+        initLevel(); 
+        updateUI();
+    }
+
+    function triggerSuccess(txt) {
+        const el = document.getElementById('success-msg');
+        el.innerText = txt;
+        el.classList.remove('animate-pop');
+        void el.offsetWidth;
+        el.classList.add('animate-pop');
+    }
+
+    function updateUI() {
+        multiplier = (1 + (score * 0.1)).toFixed(2);
+        document.getElementById('multiplier-val').innerText = multiplier + 'x';
+        document.getElementById('wallet-val').innerText = wallet;
+        document.getElementById('lives-display').innerText = "❤️".repeat(lives);
+    }
+
+    function toggleShop(open) {
+        if (open) {
+            gameRunning = false;
+            showOverlay("UPGRADE TERMINAL", "RESUME");
+            renderShop();
+        } else {
+            closeOverlay();
+        }
+    }
+
+    function showOverlay(title, btnText) {
+        gameRunning = false;
+        const overlay = document.getElementById('screen-overlay');
+        overlay.style.display = 'flex';
+        document.getElementById('overlay-title').innerText = title;
+        document.getElementById('overlay-btn').innerText = btnText;
+    }
+
+    function renderShop() {
+        const cont = document.getElementById('shop-content');
+        cont.innerHTML = '';
+        Object.keys(upgrades).forEach(k => {
+            const u = upgrades[k];
+            const div = document.createElement('div');
+            div.className = 'shop-item';
+            div.innerHTML = `
+                <div>
+                    <div class="text-[10px]">${u.name}</div>
+                    <div class="text-[6px] text-slate-400 mt-1">${u.desc}</div>
+                    <div class="text-[8px] text-yellow-500 mt-1">COST: ${u.cost}</div>
+                </div>
+                <button class="btn-game btn-cashout px-3 py-2" onclick="buyUpgrade('${k}')" ${wallet < u.cost ? 'style="opacity:0.3"' : ''}>BUY</button>
+            `;
+            cont.appendChild(div);
+        });
+    }
+
+    function buyUpgrade(k) {
+        const u = upgrades[k];
+        if (wallet >= u.cost) {
+            wallet -= u.cost;
+            u.level++;
+            if (k === 'buffer') { maxLives++; lives++; }
+            u.cost = Math.floor(u.cost * 2);
+            updateUI();
+            renderShop();
+            playSfx('powerup');
+        }
+    }
+
+    function closeOverlay() {
+        if (lives <= 0) resetGame();
+        document.getElementById('screen-overlay').style.display = 'none';
+        gameRunning = true;
+    }
+
+    function resetGame() {
+        score = 0;
+        level = 1;
+        lives = maxLives;
+        wallet = 0;
+        initLevel();
+        updateUI();
+        gameRunning = true;
+    }
+
+    function triggerFailure() {
+        gameRunning = false;
+        showOverlay("LEVEL FAILED", "REBOOT");
+        document.getElementById('final-stats').innerText = `TOTAL CREDITS: ${wallet}\nLEVEL REACHED: ${level}`;
+        playSfx('gameover');
+    }
+
+    // --- MAIN LOOP ---
+    function animate() {
+        requestAnimationFrame(animate);
+
+        if (gameRunning) {
+            lanes.forEach(l => l.update());
+
+            powerups.forEach((p, idx) => {
+                p.rotation.y += 0.05;
+                p.position.y = 0.6 + Math.sin(Date.now() * 0.005) * 0.1;
+                
+                const distZ = Math.abs(p.position.z - chickenMesh.position.z);
+                const distX = Math.abs(p.position.x - chickenMesh.position.x);
+                if (distZ < 0.8 && distX < 1.0) {
+                    if (p.userData.type === 'SHIELD') { hasShield = true; triggerSuccess("SHIELD!"); }
+                    if (p.userData.type === 'TELEPORT') { chickenPos.z = Math.min(TOTAL_LANES-1, chickenPos.z + 8); triggerSuccess("WARP!"); }
+                    scene.remove(p);
+                    powerups.splice(idx, 1);
+                    playSfx('powerup');
+                }
+            });
+
+            const currentLane = lanes[chickenPos.z];
+            if (currentLane && currentLane.type === 'road') {
+                currentLane.cars.forEach(car => {
+                    const distX = Math.abs(car.position.x - chickenMesh.position.x);
+                    const distZ = Math.abs(car.position.z - chickenMesh.position.z);
+                    
+                    if (distX < 2.0 && distZ < 1.5) {
+                        if (hasShield) {
+                            hasShield = false;
+                            car.position.x = -100;
+                            playSfx('slide');
+                        } else {
+                            lives--;
+                            chickenPos.z = Math.max(0, chickenPos.z - 3);
+                            score = Math.max(0, score - 10);
+                            updateUI();
+                            playSfx('hit');
+                            if (lives <= 0) triggerFailure();
+                        }
+                    }
+                });
+            }
+
+            chickenMesh.position.z = THREE.MathUtils.lerp(chickenMesh.position.z, -chickenPos.z * LANE_WIDTH, 0.2);
+            chickenMesh.position.x = THREE.MathUtils.lerp(chickenMesh.position.x, chickenPos.x, 0.2);
+            chickenMesh.position.y = 0.5 + Math.abs(Math.sin(chickenMesh.position.z * 1.5 + chickenMesh.position.x * 0.5)) * 0.4;
+
+            camera.position.z = chickenMesh.position.z + 12;
+            camera.position.x = THREE.MathUtils.lerp(camera.position.x, chickenMesh.position.x, 0.05);
+            camera.position.y = 10;
+            camera.lookAt(chickenMesh.position.x, 0, chickenMesh.position.z - 6);
+            
+            pointLight.position.set(chickenMesh.position.x, 5, chickenMesh.position.z);
+        }
+
+        renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (!gameRunning) return;
+        initAudio();
+        switch(e.code) {
+            case 'ArrowUp': case 'KeyW': case 'Space': moveChicken('forward'); break;
+            case 'ArrowLeft': case 'KeyA': moveChicken('left'); break;
+            case 'ArrowRight': case 'KeyD': moveChicken('right'); break;
+        }
+    });
+
+    window.onload = () => {
+        initLevel();
+        updateUI();
+        animate();
+    };
+
+</script>
+</body>
+</html>
